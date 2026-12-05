@@ -5,6 +5,16 @@ requirements, design decisions, BOMs, work instructions, builds, tests, service,
 thread, so a change made in one place is seen everywhere it matters. The code is in a private repository; this one is
 for sharing.
 
+My claim is that organizations that have integrated specialized tools, end up with an intermediate step as Engineering builds and refines the core product definition, if each function uses there specialized toolset, have a reconciliation step where they need to true up their understanding of the current product definition within their specialized tool set.
+
+This can be considered sub-function optimization, where each sub function adopts their own toolset, requiring this transfer and truing of data. The result is larger teams, shower go live, more errors, and definition leak as engineers tell their down stream stakeholders that the current version of design is incorrect or about to change. So more time, more labor, more errors. 
+
+If orgs adopt INTEGRAL PLM or MBSE, they reduce time, labor costs and errors.  Recognizing that the adoption may be piece meal over time, the benefits increase as more modules of the integral suite are adopted. Yes, the individual modules may not be best in class, but sufficient. The idea is to be lifecycle optimized and not sub function optimized.
+
+With that tought, the idea is to have a simpler modular system, with less bells and whistles, but holisticallparticularly for small and medium sized OEMs, and accelerate GTM by 20% - 40%.
+
+What you'll find here:
+
 - [Documents](#documents-docs): analyses, the capabilities document, a case study and market research
 - [Videos](#videos-videos): a narrated walkthrough of each module
 
