@@ -1,0 +1,295 @@
+<title>BOM Reconciliation Lag</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: engineering-report column; one shared time axis drives the maturity curve and the swimlanes below it */
+:root{
+  --bg:#f3f6f7; --surface:#ffffff; --ink:#16212a; --muted:#56666f; --line:#d3dce0; --grid:#e6ecef;
+  --thread:#0e7a7e; --asis:#22313c; --recon:#c3820c; --eco:#bf4330; --wait:#8d9ba5;
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1418; --surface:#151d23; --ink:#e3eaee; --muted:#93a3ad; --line:#2b3740; --grid:#1f2930;
+  --thread:#3fc3c4; --asis:#cbd7de; --recon:#e3a83b; --eco:#ec6b54; --wait:#62717b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1418; --surface:#151d23; --ink:#e3eaee; --muted:#93a3ad; --line:#2b3740; --grid:#1f2930;
+  --thread:#3fc3c4; --asis:#cbd7de; --recon:#e3a83b; --eco:#ec6b54; --wait:#62717b; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(28px,4.4vw,42px);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:var(--f-display);font-weight:700;font-size:20px;margin:0;text-wrap:balance}
+.lede{max-width:68ch;color:var(--muted);margin:0}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.flow span.st{border:1px solid var(--line);padding:3px 8px;border-radius:3px;background:var(--surface);color:var(--ink)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi .k{font-family:var(--f-mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font-family:var(--f-display);font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .s{font-size:13px;color:var(--muted)}
+.kpi.hot .v{color:var(--eco)} .kpi.amb .v{color:var(--recon)} .kpi.tl .v{color:var(--thread)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel .sub{color:var(--muted);font-size:14px;margin:0;max-width:75ch}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll svg{display:block;width:100%;min-width:760px;height:auto}
+svg text{font-family:var(--f-mono);fill:var(--muted);font-size:11px}
+svg .lbl{font-family:var(--f-body);fill:var(--ink);font-size:12.5px;font-weight:500}
+svg .lbl2{font-family:var(--f-mono);fill:var(--muted);font-size:10.5px}
+svg .ax{stroke:var(--line);stroke-width:1}
+svg .gr{stroke:var(--grid);stroke-width:1}
+svg .c-thread{stroke:var(--thread);fill:none;stroke-width:2.5}
+svg .c-asis{stroke:var(--asis);fill:none;stroke-width:2.5}
+svg .a-thread{fill:var(--thread);opacity:.08}
+svg .band{fill:var(--recon);opacity:.13}
+svg .bandtx{fill:var(--recon);font-size:10px;font-weight:500}
+svg .gap{fill:var(--eco);opacity:.12}
+svg .delay{stroke:var(--eco);stroke-width:1.5;fill:none}
+svg .delaytx{fill:var(--eco);font-family:var(--f-display);font-weight:700;font-size:13px}
+svg .ms{fill:var(--surface);stroke:var(--asis);stroke-width:1.5}
+svg .ms-t{fill:var(--surface);stroke:var(--thread);stroke-width:1.5}
+svg .s-work{fill:var(--asis)}
+svg .s-eng{fill:var(--asis);opacity:.55}
+svg .s-recon{fill:var(--recon)}
+svg .s-eco{fill:var(--eco)}
+svg .s-wait{fill:url(#hatch)}
+svg .hatch-l{stroke:var(--wait);stroke-width:1.4}
+svg .ghost{fill:none;stroke:var(--thread);stroke-width:1.5}
+svg .ghostfill{fill:var(--thread);opacity:.18}
+svg .slip{fill:var(--eco);font-weight:500}
+svg .ok{fill:var(--thread)}
+svg .rowline{stroke:var(--grid)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend i.ln{height:3px;vertical-align:3px;border-radius:0}
+
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 24px}
+.ctl{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ctl label{font-size:13.5px;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.ctl label output{font-family:var(--f-mono);font-weight:400;color:var(--recon);font-variant-numeric:tabular-nums}
+.ctl small{color:var(--muted);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--recon)}
+input[type=range]:focus-visible{outline:2px solid var(--thread);outline-offset:3px}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.toggle input{accent-color:var(--thread);width:16px;height:16px}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td .tool{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);max-width:80ch;margin:0}
+.note b{color:var(--ink);font-weight:600}
+
+@media (max-width:820px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.controls{grid-template-columns:1fr}.kpi .v{font-size:26px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Product maturity · E-BOM consumption across functions</div>
+    <h1>Every handoff re-builds the BOM before it builds the product</h1>
+    <p class="lede">When each downstream group has to pull the released E-BOM, translate it, and reconcile it into its own tool, the program spends weeks producing effort that adds no product maturity. The curve flattens at each handoff, and engineering changes reopen the reconciliation each time. The chart compares that serial handoff with a shared, synchronized BOM.</p>
+    <div class="flow" aria-label="Lifecycle sequence">
+      <span class="st">Start</span>→<span class="st">Requirements</span>→<span class="st">Design · E-BOM</span>→<span class="st">Mfg planning · M-BOM</span>→<span class="st">Logistics planning · LSA</span>→<span class="st">Mfg procurement</span>→<span class="st">Service procurement · S-BOM</span>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Summary">
+    <div class="kpi hot"><span class="k">Schedule delay</span><span class="v" id="kDelay">–</span><span class="s" id="kDelayS">to full maturity vs. shared BOM</span></div>
+    <div class="kpi amb"><span class="k">Reconciliation effort</span><span class="v" id="kHours">–</span><span class="s" id="kHoursS">person-hours, all functions</span></div>
+    <div class="kpi"><span class="k">Downstream time not maturing</span><span class="v" id="kShare">–</span><span class="s">waiting, reconciling, re-reconciling ECOs</span></div>
+    <div class="kpi tl"><span class="k">Shared-BOM finish</span><span class="v" id="kTo">–</span><span class="s" id="kToS">program week</span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Product maturity over time</h2>
+    <p class="sub">Maturity counts only productive work. Amber bands are periods where a function is reconciling the E-BOM into its own tool. The as-is curve goes flat or slows there, and the red area is the maturity the program has not reached yet because of it.</p>
+    <div class="legend">
+      <span><i class="ln" style="background:var(--asis)"></i>As-is: serial export and reconciliation</span>
+      <span><i class="ln" style="background:var(--thread)"></i>Shared BOM: same sequence, no reconciliation</span>
+      <span><i style="background:var(--recon);opacity:.45"></i>Reconciliation window</span>
+      <span><i style="background:var(--eco);opacity:.35"></i>Maturity gap</span>
+    </div>
+    <div class="scroll"><svg id="mat" viewBox="0 0 960 400" role="img" aria-label="Product maturity curves for as-is and shared-BOM programs"></svg></div>
+  </section>
+
+  <section class="panel">
+    <h2>Where the time goes, by function</h2>
+    <p class="sub">Solid bars are the as-is schedule broken into its parts. The teal outline is the same function's work with a shared BOM. The figure at the right is each function's finish slip.</p>
+    <div class="legend">
+      <span><i style="background:var(--asis);opacity:.55"></i>Engineering work</span>
+      <span><i style="background:var(--asis)"></i>Downstream productive work</span>
+      <span><i style="background:repeating-linear-gradient(45deg,var(--wait) 0 2px,transparent 2px 5px)"></i>Export / handoff queue</span>
+      <span><i style="background:var(--recon)"></i>Reconcile into domain tool</span>
+      <span><i style="background:var(--eco)"></i>ECO re-reconciliation</span>
+      <span><i style="border:1.5px solid var(--thread)"></i>Shared-BOM schedule</span>
+    </div>
+    <div class="scroll"><svg id="gantt" viewBox="0 0 960 330" role="img" aria-label="Swimlane schedule by function"></svg></div>
+  </section>
+
+  <section class="panel">
+    <h2>Adjust the assumptions</h2>
+    <p class="sub">Starting values are illustrative. Set them to what your programs see and the charts and totals update.</p>
+    <div class="controls" id="controls"></div>
+    <label class="toggle"><input type="checkbox" id="showTo" checked> Show shared-BOM comparison</label>
+  </section>
+
+  <section class="panel">
+    <h2>Reconciliation by function</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Function</th><th>BOM view it needs</th><th>Reconcile</th><th>ECO rework</th><th>Effort</th><th>Finish slip</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <p class="note"><b>Model.</b> Each downstream function starts only after its predecessor finishes, waits in the export/handoff queue, then reconciles the BOM into its tool before productive work begins. Each ECO cycle costs half of the initial reconciliation again. The shared-BOM case keeps the same sequence with no overlap: a function starts when its predecessor finishes, needs about two days to sync the shared BOM, and absorbs each ECO in about half a day. The gap between the curves is therefore the cost of reconciliation alone. Effort uses 40-hour weeks times the staff per function. Phase weights toward total maturity: start 5, requirements 10, design 30, mfg planning 15, logistics planning 12, mfg procurement 15, service procurement 13.</p>
+  </section>
+</div>
+
+<script>
+const PH=[
+ {id:'start',name:'Program start',dur:4,w:5,deps:[]},
+ {id:'req',name:'Requirements',dur:8,w:10,deps:['start']},
+ {id:'design',name:'Design',dur:20,w:30,deps:['req'],out:'E-BOM'},
+ {id:'mfgPlan',name:'Manufacturing planning',short:'Mfg plan',dur:10,w:15,deps:['design'],tool:'ERP / MES',view:'M-BOM, routings, work instructions',R:4,staff:4},
+ {id:'logPlan',name:'Logistics planning',short:'Log plan',dur:8,w:12,deps:['mfgPlan'],tool:'LSA / ILS database',view:'LSAR, provisioning list, support equipment',R:3,staff:3},
+ {id:'mfgProc',name:'Manufacturing procurement',short:'Mfg proc',dur:12,w:15,deps:['mfgPlan'],tool:'ERP purchasing',view:'Buy list, AML, sourcing packages',R:3,staff:3},
+ {id:'servProc',name:'Service procurement',short:'Svc proc',dur:10,w:13,deps:['logPlan'],tool:'Service parts system',view:'S-BOM, initial spares, kits',R:3,staff:2},
+];
+const S={queue:1,eco:3,rf:0.5,show:true};
+PH.forEach(p=>{if(p.R)S['R_'+p.id]=p.R});
+const DOWN=PH.filter(p=>p.R);
+const byId=Object.fromEntries(PH.map(p=>[p.id,p]));
+
+function asIs(){
+  const s={};
+  for(const p of PH){
+    const st=p.deps.length?Math.max(...p.deps.map(d=>s[d].end)):0;
+    if(!p.R){s[p.id]={start:st,segs:[['eng',st,st+p.dur]],wA:st,wB:st+p.dur,end:st+p.dur,eco:0};continue}
+    const R=S['R_'+p.id], r0=st+S.queue, w0=r0+R, w1=w0+p.dur, e1=w1+S.eco*R*S.rf;
+    const segs=[['wait',st,r0],['recon',r0,w0],['work',w0,w1]];
+    if(e1>w1)segs.push(['eco',w1,e1]);
+    s[p.id]={start:st,segs,wA:w0,wB:w1,end:e1,eco:e1-w1,recon:[r0,w0]};
+  }
+  return s;
+}
+function toBe(){
+  const s={};
+  for(const p of PH){
+    if(!p.R){const st=p.deps.length?Math.max(...p.deps.map(d=>s[d].end)):0;
+      s[p.id]={start:st,wA:st,wB:st+p.dur,end:st+p.dur};continue}
+    const st=Math.max(...p.deps.map(x=>s[x].end)), w0=st+0.4;
+    const end=w0+p.dur+S.eco*0.1;
+    s[p.id]={start:st,wA:w0,wB:end,end};
+  }
+  return s;
+}
+function prog(x,t){ // phase progress 0..1 at time t
+  if(t<=x.wA)return 0;
+  if(x.eco){ if(t<=x.wB)return .9*(t-x.wA)/(x.wB-x.wA); if(t>=x.end)return 1; return .9+.1*(t-x.wB)/(x.end-x.wB); }
+  if(t>=x.wB)return 1; return (t-x.wA)/(x.wB-x.wA);
+}
+const maturity=(s,t)=>PH.reduce((a,p)=>a+p.w*prog(s[p.id],t),0);
+const f1=n=>(Math.round(n*10)/10).toLocaleString(undefined,{maximumFractionDigits:1});
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;parent&&parent.appendChild(e);return e}
+
+function render(){
+  const A=asIs(), T=toBe();
+  const endA=Math.max(...PH.map(p=>A[p.id].end)), endT=Math.max(...PH.map(p=>T[p.id].end));
+  const maxT=Math.ceil((endA+4)/10)*10;
+  const L=170,R=70,W=960;
+  const x=t=>L+(W-L-R)*t/maxT;
+
+  /* maturity chart */
+  const svg=document.getElementById('mat'); svg.innerHTML='';
+  const H=400,top=34,bot=44, y=m=>top+(H-top-bot)*(1-m/100);
+  for(let m=0;m<=100;m+=25){el('line',{x1:L,x2:W-R,y1:y(m),y2:y(m),class:m?'gr':'ax'},svg);el('text',{x:L-10,y:y(m)+4,'text-anchor':'end'},svg,m+'%')}
+  for(let t=0;t<=maxT;t+=10){el('line',{x1:x(t),x2:x(t),y1:y(0),y2:y(0)+5,class:'ax'},svg);el('text',{x:x(t),y:y(0)+19,'text-anchor':'middle'},svg,t)}
+  el('text',{x:(L+W-R)/2,y:H-6,'text-anchor':'middle'},svg,'Program week');
+  el('text',{x:L-10,y:16,'text-anchor':'end',class:'lbl2'},svg,'MATURITY');
+  // recon bands
+  DOWN.forEach((p,i)=>{const r=A[p.id].recon; el('rect',{x:x(r[0]),y:top,width:x(r[1])-x(r[0]),height:y(0)-top,class:'band'},svg);
+    el('text',{x:x(r[0])+3,y:top+12+i*13,class:'bandtx'},svg,'Reconcile · '+p.short)});
+  // curves
+  const N=400, pts=s=>Array.from({length:N+1},(_,i)=>{const t=maxT*i/N;return [x(t),y(maturity(s,t))]});
+  const pa=pts(A), pt=pts(T);
+  if(S.show){
+    const gap=pt.map(p=>p.join(',')).join(' ')+' '+pa.slice().reverse().map(p=>p.join(',')).join(' ');
+    el('polygon',{points:gap,class:'gap'},svg);
+    el('polyline',{points:pt.map(p=>p.join(',')).join(' '),class:'c-thread'},svg);
+  }
+  el('polyline',{points:pa.map(p=>p.join(',')).join(' '),class:'c-asis'},svg);
+  // left labels
+  el('text',{x:L-14,y:y(0)-6,'text-anchor':'end',class:'lbl2'},svg,'');
+  // milestones on as-is
+  const ms=[['E-BOM released',A.design.end],['M-BOM usable',A.mfgPlan.wA],['LSA/provisioning usable',A.logPlan.wA],['Full maturity',endA]];
+  ms.forEach(([n,t],i)=>{const m=maturity(A,t);el('circle',{cx:x(t),cy:y(m),r:4,class:'ms'},svg);
+    if(i<3)el('text',{x:x(t)+8,y:y(m)+(i===0?-8:16),class:'lbl2'},svg,n)});
+  if(S.show){
+    el('circle',{cx:x(endT),cy:y(100),r:4,class:'ms-t'},svg);
+    const yy=y(100)-14;
+    el('line',{x1:x(endT),x2:x(endA),y1:yy,y2:yy,class:'delay'},svg);
+    el('line',{x1:x(endT),x2:x(endT),y1:yy-5,y2:yy+5,class:'delay'},svg);
+    el('line',{x1:x(endA),x2:x(endA),y1:yy-5,y2:yy+5,class:'delay'},svg);
+    el('text',{x:(x(endT)+x(endA))/2,y:yy-7,'text-anchor':'middle',class:'delaytx'},svg,'+'+f1(endA-endT)+' wk');
+  }
+
+  /* gantt */
+  const g=document.getElementById('gantt'); g.innerHTML='';
+  const rowH=38, gt=24, GH=gt+PH.length*rowH+34; g.setAttribute('viewBox',`0 0 960 ${GH}`);
+  const defs=el('defs',{},g); const pat=el('pattern',{id:'hatch',width:5,height:5,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},defs);
+  el('line',{x1:0,y1:0,x2:0,y2:5,class:'hatch-l'},pat);
+  for(let t=0;t<=maxT;t+=10){el('line',{x1:x(t),x2:x(t),y1:gt-6,y2:GH-30,class:'gr'},g);el('text',{x:x(t),y:GH-12,'text-anchor':'middle'},g,t)}
+  PH.forEach((p,i)=>{
+    const ry=gt+i*rowH, a=A[p.id], b=T[p.id];
+    el('line',{x1:0,x2:W,y1:ry+rowH,y2:ry+rowH,class:'rowline'},g);
+    el('text',{x:0,y:ry+16,class:'lbl'},g,p.name);
+    el('text',{x:0,y:ry+30,class:'lbl2'},g,p.tool||(p.out?'PLM · '+p.out:'PLM'));
+    if(S.show&&p.R){el('rect',{x:x(b.start),y:ry+7,width:Math.max(1,x(b.end)-x(b.start)),height:24,rx:2,class:'ghostfill'},g);
+      el('rect',{x:x(b.start),y:ry+7,width:Math.max(1,x(b.end)-x(b.start)),height:24,rx:2,class:'ghost'},g)}
+    a.segs.forEach(([k,s0,s1])=>{if(s1>s0)el('rect',{x:x(s0),y:ry+11,width:x(s1)-x(s0),height:16,class:'s-'+k},g)});
+    if(p.R&&S.show){const d=a.end-b.end; el('text',{x:x(a.end)+6,y:ry+23,class:d>0.05?'slip':'ok'},g,(d>0?'+':'')+f1(d)+' wk')}
+  });
+  el('text',{x:(L+W-R)/2,y:GH-0,'text-anchor':'middle'},g,'');
+
+  /* kpis + table */
+  let hrs=0,hrsT=0,idle=0,span=0; const tb=document.getElementById('tbody'); tb.innerHTML='';
+  DOWN.forEach(p=>{const a=A[p.id],b=T[p.id],R=S['R_'+p.id];
+    const h=(R+a.eco)*p.staff*40, ht=(0.4+S.eco*0.1)*p.staff*40; hrs+=h; hrsT+=ht;
+    idle+=S.queue+R+a.eco; span+=a.end-a.start;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.name}<br><span class="tool">${p.tool}</span></td><td>${p.view}</td><td class="num">${f1(R)} wk</td><td class="num">${f1(a.eco)} wk</td><td class="num">${Math.round(h).toLocaleString()} h</td><td class="num" style="color:var(--eco)">+${f1(a.end-b.end)} wk</td>`;
+    tb.appendChild(tr)});
+  document.getElementById('kDelay').textContent=f1(endA-endT)+' wk';
+  document.getElementById('kDelayS').textContent=`week ${f1(endA)} vs. week ${f1(endT)}`;
+  document.getElementById('kHours').textContent=Math.round(hrs).toLocaleString();
+  document.getElementById('kHoursS').textContent=`person-hours vs. ~${Math.round(hrsT).toLocaleString()} with a shared BOM`;
+  document.getElementById('kShare').textContent=Math.round(100*idle/span)+'%';
+  document.getElementById('kTo').textContent='Wk '+f1(endT);
+}
+
+/* controls */
+const C=document.getElementById('controls');
+function slider(key,label,min,max,step,help,unit){
+  const id='c_'+key, d=document.createElement('div'); d.className='ctl';
+  d.innerHTML=`<label for="${id}">${label}<output id="${id}_o"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${S[key]}"><small>${help}</small>`;
+  C.appendChild(d); const inp=d.querySelector('input'), o=d.querySelector('output');
+  const upd=()=>{S[key]=+inp.value;o.textContent=f1(S[key])+unit;render()}; inp.addEventListener('input',upd); o.textContent=f1(S[key])+unit;
+}
+DOWN.forEach(p=>slider('R_'+p.id,p.name+' reconcile',0,10,0.5,`E-BOM → ${p.tool}`,' wk'));
+slider('queue','Export / handoff queue',0,4,0.5,'Per handoff, before reconciliation starts',' wk');
+slider('eco','ECO cycles after release',0,8,1,'Each one reopens downstream reconciliation','');
+document.getElementById('showTo').addEventListener('change',e=>{S.show=e.target.checked;render()});
+render();
+</script>
+
+<footer class="rights-notice" style="display:block;box-sizing:border-box;max-width:1080px;margin:24px auto 0;padding:12px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:inherit;opacity:.72;text-align:center">© 2026 Mark Routson. All rights reserved. Do not copy, distribute or reuse without written permission.</footer>
